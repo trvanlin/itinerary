@@ -9566,6 +9566,8 @@ function buildStatsHTML() {
   const HOME_AIRPORTS = ['SFO','SJC','OAK'];
   // Countries visited that no trip's destination shows (layovers, trips not entered). Counted when no filter is on.
   const EXTRA_COUNTRIES = ['Netherlands','Germany','Spain','Italy','Canada','Aruba'];
+  // States visited without a trip in here; like EXTRA_COUNTRIES, shown when no filter is on.
+  const EXTRA_STATES = ['AK'];
   const FIFTY_STATES = ['AK','AL','AR','AZ','CA','CO','CT','DE','FL','GA','HI','IA','ID','IL','IN','KS','KY','LA','MA','MD','ME','MI','MN','MO','MS','MT','NC','ND','NE','NH','NJ','NM','NV','NY','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VA','VT','WA','WI','WV','WY'];
 
   function routeKey(a, b) { return [a,b].sort().join('|'); }
@@ -9618,6 +9620,7 @@ function buildStatsHTML() {
     _allTrips = allC.length;
     const avSet = new Set();
     allC.forEach(t => { if (t.destination) { const m = t.destination.match(/,\s*([A-Z]{2})$/); if (m) avSet.add(m[1]); } });
+    EXTRA_STATES.forEach(st => avSet.add(st));
     _allStates = FIFTY_STATES.filter(st => avSet.has(st)).length;
     _allNights = hotelNightsOf(allC);
     _allCountries = new Set([...countriesOf(allC), ...EXTRA_COUNTRIES]).size;
@@ -9648,6 +9651,7 @@ function buildStatsHTML() {
       if (m) visitedSet.add(m[1]);
     }
   });
+  if (!isFiltered) EXTRA_STATES.forEach(st => visitedSet.add(st));
 
   // Airlines (completed trips)
   const airlines = {};
