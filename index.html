@@ -675,6 +675,9 @@
       margin-top: 10px;
       line-height: 1.5;
     }
+    .seg { display:inline-flex; border:1px solid var(--border); border-radius:20px; overflow:hidden; }
+    .seg button { font-size:11px; font-weight:500; padding:2px 11px; border:none; background:none; color:var(--text3); cursor:pointer; text-transform:none; letter-spacing:0; }
+    .seg button.active { background:var(--bg3); color:var(--text); }
     .type-breakdown-bar { display:flex; height:10px; border-radius:5px; overflow:hidden; margin-bottom:14px; }
     .type-breakdown-rows { display:flex; flex-direction:column; gap:7px; }
     .type-breakdown-row { display:flex; align-items:center; gap:10px; font-size:0.84rem; }
@@ -9793,6 +9796,46 @@ function togglePassportMap(btn) {
   }
 }
 
+const TYPE_COLORS_STAT = { work:'#FFB612', personal:'#2d9e5a', special:'#06b6d4' };
+const TYPE_LABELS_STAT = { work:'Work', personal:'Personal', special:'Special' };
+let typeMode = 'trips'; // 'trips' | 'miles': what the Trips by Type bar and percentages measure
+let _typeCardData = null;
+
+function typeCardHTML() {
+  const { byType } = _typeCardData;
+  const key = typeMode === 'miles' ? 'miles' : 'count';
+  const total = ['work','personal','special'].reduce((s, tp) => s + byType[tp][key], 0);
+  const types = ['work','personal','special'].filter(tp => byType[tp].count > 0);
+  return `
+    <div class="stat-card-title" style="display:flex;align-items:center;justify-content:space-between">
+      <span>Trips by Type</span>
+      <span class="seg">
+        <button class="${typeMode === 'trips' ? 'active' : ''}" onclick="setTypeMode('trips')">Trips</button>
+        <button class="${typeMode === 'miles' ? 'active' : ''}" onclick="setTypeMode('miles')">Miles</button>
+      </span>
+    </div>
+    <div class="type-breakdown-bar">
+      ${types.map(tp => byType[tp][key] === 0 ? '' :
+        `<div style="flex:${byType[tp][key]};background:${TYPE_COLORS_STAT[tp]}"></div>`).join('')}
+    </div>
+    <div class="type-breakdown-rows">
+      ${types.map(tp => `
+        <div class="type-breakdown-row">
+          <span class="type-dot" style="background:${TYPE_COLORS_STAT[tp]}"></span>
+          <span class="type-breakdown-name">${TYPE_LABELS_STAT[tp]}</span>
+          <span class="type-breakdown-count">${byType[tp].count} trip${byType[tp].count!==1?'s':''}</span>
+          <span class="type-breakdown-mi">${byType[tp].miles.toLocaleString()} mi</span>
+          <span class="type-breakdown-pct" style="color:${TYPE_COLORS_STAT[tp]}">${total ? Math.round(byType[tp][key]/total*100) : 0}%</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+function setTypeMode(mode) {
+  typeMode = mode;
+  const card = document.getElementById('typeCard');
+  if (card && _typeCardData) card.innerHTML = typeCardHTML();
+}
+
 function buildStatsHTML() {
   const HOME_AIRPORTS = ['SFO','SJC','OAK'];
   // Countries visited that no trip's destination shows (layovers, trips not entered). Counted when no filter is on.
@@ -9974,8 +10017,7 @@ function buildStatsHTML() {
     byType[tp].count++;
     byType[tp].miles += t.segments.filter(x=>x.type==='flight').reduce((s,f)=>s+(f.distance_mi||0),0);
   });
-  const TYPE_COLORS_STAT = { work:'#FFB612', personal:'#2d9e5a', special:'#06b6d4' };
-  const TYPE_LABELS_STAT = { work:'Work', personal:'Personal', special:'Special' };
+  _typeCardData = { byType, total: completed.length };
 
   return `<div class="stats-view">
 
@@ -10018,25 +10060,7 @@ function buildStatsHTML() {
     </div>
   </div>
 
-  ${currentFilter.size === 0 ? `<div class="stat-card">
-    <div class="stat-card-title">Trips by Type</div>
-    <div class="type-breakdown-bar">
-      ${['work','personal','special'].map(tp => byType[tp].count === 0 ? '' :
-        `<div style="flex:${byType[tp].count};background:${TYPE_COLORS_STAT[tp]}"></div>`
-      ).join('')}
-    </div>
-    <div class="type-breakdown-rows">
-      ${['work','personal','special'].map(tp => byType[tp].count === 0 ? '' : `
-        <div class="type-breakdown-row">
-          <span class="type-dot" style="background:${TYPE_COLORS_STAT[tp]}"></span>
-          <span class="type-breakdown-name">${TYPE_LABELS_STAT[tp]}</span>
-          <span class="type-breakdown-count">${byType[tp].count} trip${byType[tp].count!==1?'s':''}</span>
-          <span class="type-breakdown-mi">${byType[tp].miles.toLocaleString()} mi</span>
-          <span class="type-breakdown-pct" style="color:${TYPE_COLORS_STAT[tp]}">${completed.length ? Math.round(byType[tp].count/completed.length*100) : 0}%</span>
-        </div>`
-      ).join('')}
-    </div>
-  </div>` : ''}
+  ${currentFilter.size === 0 ? `<div class="stat-card" id="typeCard">${typeCardHTML()}</div>` : ''}
 
   <div class="stat-two-col">
     <div class="stat-card">
