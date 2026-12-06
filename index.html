@@ -9796,9 +9796,9 @@ function togglePassportMap(btn) {
 function buildStatsHTML() {
   const HOME_AIRPORTS = ['SFO','SJC','OAK'];
   // Countries visited that no trip's destination shows (layovers, trips not entered). Counted when no filter is on.
-  const EXTRA_COUNTRIES = ['Netherlands','Germany','Spain','Italy','Canada','Aruba'];
+  const EXTRA_COUNTRIES = ['Netherlands','Germany','Spain','Italy','Canada','Aruba','Finland','France','Mexico','Russia','Sweden','Vatican City'];
   // States visited without a trip in here; like EXTRA_COUNTRIES, shown when no filter is on.
-  const EXTRA_STATES = ['AK'];
+  const EXTRA_STATES = ['AK','IL','IN','MD','NY','OH','PA','WI'];
   const FIFTY_STATES = ['AK','AL','AR','AZ','CA','CO','CT','DE','FL','GA','HI','IA','ID','IL','IN','KS','KY','LA','MA','MD','ME','MI','MN','MO','MS','MT','NC','ND','NE','NH','NJ','NM','NV','NY','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VA','VT','WA','WI','WV','WY'];
 
   function routeKey(a, b) { return [a,b].sort().join('|'); }
