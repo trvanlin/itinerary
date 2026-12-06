@@ -181,6 +181,20 @@
     .card-pill  { font-size: 12px; color: var(--text3); display: flex; align-items: center; gap: 3px; }
 
     .empty-tab { text-align: center; padding: 60px 24px; color: var(--text3); font-size: 14px; }
+    .clear-search {
+      display: block; margin: 14px auto 0; padding: 5px 16px; border-radius: 20px;
+      border: 1px solid var(--border); background: none; color: var(--text2);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .clear-search:hover { color: var(--text); border-color: var(--text3); }
+    .card-hits { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+    .card-hit {
+      font-size: 12px; padding: 4px 8px; border-radius: 6px;
+      color: var(--card-accent, var(--flight));
+      background: color-mix(in srgb, var(--card-accent, var(--flight)) 12%, transparent);
+      overflow-wrap: anywhere;
+    }
+    .card-hit-more { font-size: 11px; color: var(--text3); padding-left: 8px; }
 
     .ext-link {
       color: var(--text2);
@@ -488,6 +502,14 @@
       opacity: 0.5;
     }
     .filter-year-group { display: flex; gap: 6px; align-items: center; }
+    .search-box { margin-left: auto; flex: 0 1 240px; min-width: 150px; }
+    .search-input {
+      width: 100%; padding: 4px 12px; border-radius: 20px; outline: none;
+      border: 1px solid var(--border); background: var(--bg2); color: var(--text);
+      font-size: 13px; transition: border-color 0.15s;
+    }
+    .search-input:focus { border-color: var(--text3); }
+    .search-input::placeholder { color: var(--text3); }
     .type-btn {
       padding: 4px 14px;
       border-radius: 20px;
@@ -9113,6 +9135,11 @@
   </div>
   <div class="filter-divider" id="filterDivider"></div>
   <div class="filter-year-group" id="yearGroup"></div>
+  <div class="search-box" id="searchBox" style="display:none">
+    <input class="search-input" id="searchInput" type="search" placeholder="City, airport, airline, code…"
+           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+           oninput="setSearch(this.value)" aria-label="Search past trips">
+  </div>
 </div>
 
 <div id="app"></div>
@@ -9417,7 +9444,7 @@ function isArchived(trip) {
   return new Date(trip.dates.end + 'T23:59:59') < new Date();
 }
 
-function renderTripCard(trip) {
+function renderTripCard(trip, hits) {
   const accent = trip.accent || '#3b82f6';
   const days = daysUntil(trip.dates.start);
   const past = isArchived(trip);
@@ -9463,6 +9490,7 @@ function renderTripCard(trip) {
             ${pills ? `<div class="card-pills">${pills}</div>` : ''}
           </div>
         </div>
+        ${renderHitLines(hits)}
       </div>
     </div>`;
 }
@@ -9470,6 +9498,7 @@ function renderTripCard(trip) {
 let currentTab        = 'upcoming';
 let currentFilter     = new Set(); // empty = All
 let currentYearFilter = 'all';
+let searchText        = ''; // Past Trips only
 
 const TYPE_COLOR = { work: 'var(--type-work)', personal: 'var(--type-personal)', special: 'var(--type-special)' };
 
@@ -9488,6 +9517,7 @@ function switchTab(tab) {
   } else {
     tg.style.display = ''; fd.style.display = ''; yg.style.display = '';
   }
+  syncSearchBox();
   if (tab === 'stats') {
     document.getElementById('app').innerHTML = buildStatsHTML();
     requestAnimationFrame(() => requestAnimationFrame(animateBars));
@@ -9560,6 +9590,7 @@ function showHome() {
     _tg.style.display = ''; _fd.style.display = ''; _yg.style.display = '';
   }
   document.title = 'Itinerary';
+  syncSearchBox();
   if (currentTab === 'stats') {
     document.getElementById('app').innerHTML = buildStatsHTML();
     requestAnimationFrame(() => requestAnimationFrame(animateBars));
@@ -9567,6 +9598,124 @@ function showHome() {
     renderHome();
   }
   window.scrollTo(0, 0);
+}
+
+// ── Past Trips search ──────────────────────────────────────────────
+// Every typed word must match the START of a word in the trip (case and accents ignored).
+const AIRLINE_COMMON = { 'United Airlines': 'United', 'American Airlines': 'American', 'Alaska Airlines': 'Alaska',
+  'Delta Air Lines': 'Delta', 'Delta Airlines': 'Delta', 'Southwest Airlines': 'Southwest', 'Hawaiian Airlines': 'Hawaiian',
+  'Spirit Airlines': 'Spirit', 'Frontier Airlines': 'Frontier', 'JetBlue Airways': 'JetBlue' };
+const AIRLINE_CODE = { United: 'UA', American: 'AA', Alaska: 'AS', Delta: 'DL', Southwest: 'WN', JetBlue: 'B6',
+  Frontier: 'F9', Spirit: 'NK', Hawaiian: 'HA', SAS: 'SK', 'British Airways': 'BA', 'Air Canada': 'AC',
+  Lufthansa: 'LH', 'Air France': 'AF', KLM: 'KL', Aeroméxico: 'AM', Aeromexico: 'AM', Qantas: 'QF', Emirates: 'EK' };
+
+function searchWords(text) {
+  return (text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function bookingTerms(seg) {
+  switch (seg.type) {
+    case 'flight': {
+      const f = seg.from || {}, t = seg.to || {};
+      const common = AIRLINE_COMMON[seg.airline] || seg.airline || '';
+      const num = seg.flightNumber || '';
+      return [f.code, f.city, t.code, t.city, seg.airline, common, AIRLINE_CODE[common], num, num.replace(/\s/g, '')];
+    }
+    case 'hotel': return [seg.name];
+    case 'car': return [seg.company, seg.pickup && seg.pickup.location, seg.dropoff && seg.dropoff.location];
+    case 'activity': case 'restaurant': return [seg.name];
+    case 'note': return [seg.title];
+    default: return [];
+  }
+}
+
+const _searchIndex = new Map();
+function searchIndexFor(trip) {
+  let ix = _searchIndex.get(trip.id);
+  if (!ix) {
+    ix = {
+      own: searchWords([trip.name, trip.subtitle, trip.destination].join(' ')),
+      segs: trip.segments.map(seg => ({
+        seg,
+        terms: searchWords(bookingTerms(seg).filter(Boolean).join(' ')),
+        code: searchWords(seg.confirmation || '').join('')
+      }))
+    };
+    _searchIndex.set(trip.id, ix);
+  }
+  return ix;
+}
+
+// Returns { bookings: [{seg, matchedConfirmation}] } or null when the trip doesn't match.
+function matchTrip(trip, words) {
+  const ix = searchIndexFor(trip);
+  const uniq = new Set(words);
+  const found = new Set(words.filter(w => ix.own.some(o => o.startsWith(w))));
+  const scored = [];
+  for (const { seg, terms, code } of ix.segs) {
+    const inTerms = words.filter(w => terms.some(x => x.startsWith(w)));
+    const inCode = words.filter(w => w.length >= 3 && code.startsWith(w));
+    const hit = new Set([...inTerms, ...inCode]);
+    if (!hit.size) continue;
+    hit.forEach(w => found.add(w));
+    scored.push({ seg, hits: hit.size, matchedConfirmation: inCode.some(w => !inTerms.includes(w)) });
+  }
+  // A code typed with a space or dash ("AB 12-CD") arrives as several words.
+  const joined = words.join('');
+  if (found.size < uniq.size && words.length > 1 && joined.length >= 5) {
+    const coded = ix.segs.filter(x => x.code.startsWith(joined));
+    if (coded.length) return { bookings: coded.map(x => ({ seg: x.seg, matchedConfirmation: true })) };
+  }
+  if (found.size !== uniq.size) return null;
+  const most = Math.max(0, ...scored.map(x => x.hits));
+  return { bookings: scored.filter(x => x.hits === most) };
+}
+
+function escHTML(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function hitLine(b) {
+  const g = b.seg, parts = [];
+  if (g.type === 'flight') {
+    parts.push(g.flightNumber || g.airline || 'Flight');
+    parts.push(`${(g.from || {}).code || '—'} → ${(g.to || {}).code || '—'}`);
+  } else if (g.type === 'car') {
+    parts.push(g.company || 'Rental car');
+    if (g.pickup && g.pickup.location) parts.push(g.pickup.location);
+  } else if (g.type === 'note') {
+    parts.push(g.title || 'Note');
+  } else {
+    parts.push(g.name || g.type);
+  }
+  if (g.date) {
+    const [y, m, d] = g.date.split('-').map(Number);
+    const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(y, m - 1, d).getDay()];
+    parts.push(`${dow} ${m}/${d}/${String(y).slice(2)}`);
+  }
+  if (b.matchedConfirmation && g.confirmation) parts.push(g.confirmation);
+  return parts.map(escHTML).join(' · ');
+}
+
+function renderHitLines(bookings) {
+  if (!bookings || !bookings.length) return '';
+  const lines = bookings.slice(0, 3).map(b => `<div class="card-hit">${hitLine(b)}</div>`).join('');
+  const more = bookings.length > 3 ? `<div class="card-hit-more">and ${bookings.length - 3} more</div>` : '';
+  return `<div class="card-hits">${lines}${more}</div>`;
+}
+
+function setSearch(text) {
+  searchText = text;
+  if (currentTab === 'archive') renderHome();
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  setSearch('');
+}
+
+function syncSearchBox() {
+  document.getElementById('searchBox').style.display = currentTab === 'archive' ? '' : 'none';
 }
 
 function renderHome() {
@@ -9582,14 +9731,27 @@ function renderHome() {
   let list = currentFilter.size === 0 ? base : base.filter(t => currentFilter.has(t.type));
   if (currentYearFilter !== 'all') list = list.filter(t => t.dates.start.startsWith(currentYearFilter));
 
+  const words = currentTab === 'archive' ? searchWords(searchText) : [];
+  const hits = new Map();
+  if (words.length) {
+    list = list.filter(t => {
+      const r = matchTrip(t, words);
+      if (r) hits.set(t.id, r.bookings);
+      return !!r;
+    });
+    document.getElementById('countArchive').textContent = list.length;
+  }
+
   let content;
-  if (!list.length) {
+  if (!list.length && words.length) {
+    content = `<div class="empty-tab">No past trips match<button class="clear-search" onclick="clearSearch()">Clear Search</button></div>`;
+  } else if (!list.length) {
     content = `<div class="empty-tab">${currentTab === 'upcoming' ? 'No current trips.' : 'No past trips yet.'}</div>`;
   } else if (currentTab === 'archive') {
     const byYear = {};
     list.forEach(t => { const yr = t.dates.start.substring(0, 4); (byYear[yr] = byYear[yr] || []).push(t); });
     const inner = Object.keys(byYear).sort((a, b) => b - a).map(yr =>
-      `${currentYearFilter === 'all' ? `<div class="year-header">${yr}</div>` : ''}${byYear[yr].map(renderTripCard).join('')}`
+      `${currentYearFilter === 'all' ? `<div class="year-header">${yr}</div>` : ''}${byYear[yr].map(t => renderTripCard(t, hits.get(t.id))).join('')}`
     ).join('');
     content = `<div class="trip-list">${inner}</div>`;
   } else {
