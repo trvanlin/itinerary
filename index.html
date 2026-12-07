@@ -9372,7 +9372,7 @@ function renderSegment(seg) {
 function groupByDay(segments) {
   const days = {};
   segments.forEach(seg => {
-    const d = seg.date;
+    const d = seg.date || '';
     if (!days[d]) days[d] = [];
     days[d].push(seg);
   });
@@ -9419,13 +9419,14 @@ function renderTrip(trip) {
     </div>
   `;
 
+  // Older imported bookings have no date: list them without a day header.
   const timelineHTML = days.map(([date, segs]) => `
     <div class="day-group">
-      <div class="day-header">
+      ${date ? `<div class="day-header">
         <div class="day-date">${formatDateShort(date)}</div>
         <div class="day-line"></div>
         <div class="day-dow">${formatDOW(date)}</div>
-      </div>
+      </div>` : ''}
       ${segs.map(renderSegment).join('')}
     </div>
   `).join('');
