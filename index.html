@@ -54,7 +54,7 @@
       white-space: nowrap;
     }
     .logo a { color: inherit; text-decoration: none; }
-    .logo span { color: var(--flight); }
+    .logo span { color: #06b6d4; }
 
     /* ── Back button / detail header ── */
     .back-btn {
@@ -10269,7 +10269,7 @@ function renderPlacesCanvas(kind) {
   const fy = H - footH + 50, label = 'Trip Tamer · triptamer.app';
   c.font = `600 28px ${F}`;
   const lw = c.measureText(label).width, iw = 56, fx = (W - (iw + 18 + lw)) / 2;
-  rr(c, fx, fy, iw, iw, 13); c.fillStyle = '#3b82f6'; c.fill();
+  rr(c, fx, fy, iw, iw, 13); c.fillStyle = '#06b6d4'; c.fill();
   c.save(); c.translate(fx + iw*0.125 + 4*iw/32, fy + iw*0.125 + 4*iw/32); c.scale(iw/32, iw/32);
   c.fillStyle = '#fff';
   c.fill(new Path2D('M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z'));
