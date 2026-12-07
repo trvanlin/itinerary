@@ -604,6 +604,7 @@
       margin-top: 3px;
       letter-spacing: 0.02em;
     }
+    .stat-col { display:flex; flex-direction:column; gap:16px; min-width:0; }
     .stat-two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -9953,6 +9954,18 @@ function buildStatsHTML() {
   const routesSorted = Object.values(routes).sort((a,b)=>b.count-a.count).slice(0,8);
   const maxRoute = Math.max(1,...routesSorted.map(r=>r.count));
 
+  // Destinations (completed trips, one count per trip)
+  const dests = {};
+  completed.forEach(t => {
+    if (!t.destination) return;
+    if (!dests[t.destination]) dests[t.destination] = {count:0, disp:t.destination, byType:{}};
+    const d = dests[t.destination];
+    const tp = TYPE_COLORS_STAT[t.type] ? t.type : 'personal';
+    d.count++; d.byType[tp] = (d.byType[tp]||0) + 1;
+  });
+  const destsSorted = Object.values(dests).sort((a,b)=>b.count-a.count || a.disp.localeCompare(b.disp)).slice(0,8);
+  const maxDest = Math.max(1,...destsSorted.map(r=>r.count));
+
   // Fleet (grouped by family, stacked by airline)
   const fleet = {};
   completed.forEach(t => t.segments.filter(x=>x.type==='flight').forEach(f => {
@@ -10105,11 +10118,18 @@ function buildStatsHTML() {
         <span style="color:#a78bfa">■ Other</span>
       </div>
     </div>
+    <div class="stat-col">
+    <div class="stat-card">
+      <div class="stat-card-title">Top Destinations</div>
+      ${destsSorted.map(r => typeStackedRow(r.disp, r.byType, r.count, maxDest, r.count===1?' trip':' trips')).join('')}
+      <div class="stat-sub">${['work','personal','special'].filter(k => destsSorted.some(r => r.byType[k])).map(k => `<span style="color:${TYPE_COLORS_STAT[k]}">■ ${TYPE_LABELS_STAT[k]}</span>`).join(' &nbsp; ')}</div>
+    </div>
     ${currentYearFilter === 'all' ? `<div class="stat-card">
       <div class="stat-card-title">Miles by Year</div>
       ${yearsSorted.map(([yr,mi]) => barRow(yr, mi, maxYear, '#FFB612', ' mi')).join('')}
       <div class="stat-sub">${totalYearMiles.toLocaleString()} mi total · ${avgYearMiles.toLocaleString()} mi avg/year</div>
     </div>` : ''}
+    </div>
   </div>
 
   <div class="stat-card">
