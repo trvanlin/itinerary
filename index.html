@@ -9945,8 +9945,10 @@ function buildStatsHTML() {
   completed.forEach(t => t.segments.filter(x=>x.type==='flight').forEach(f => {
     const k = routeKey(f.from.code, f.to.code);
     const disp = routeDisplay(f.from.code, f.to.code);
-    if (!routes[k]) routes[k] = {count:0, disp};
+    if (!routes[k]) routes[k] = {count:0, disp, byType:{}};
     routes[k].count++;
+    const tp = TYPE_COLORS_STAT[t.type] ? t.type : 'personal';
+    routes[k].byType[tp] = (routes[k].byType[tp]||0) + 1;
   }));
   const routesSorted = Object.values(routes).sort((a,b)=>b.count-a.count).slice(0,8);
   const maxRoute = Math.max(1,...routesSorted.map(r=>r.count));
@@ -9988,6 +9990,18 @@ function buildStatsHTML() {
       <div class="bar-label">${label}</div>
       <div class="bar-track"><div class="bar-fill" data-width="${pct}" style="display:flex;overflow:hidden;width:0">${segs}</div></div>
       <div class="bar-value">${total} ${total===1?'flight':'flights'}</div>
+    </div>`;
+  }
+
+  // Bar split by trip type (Work / Personal / Special); length stays the total.
+  function typeStackedRow(label, byTp, total, maxVal, suffix) {
+    const pct = Math.round((total/maxVal)*100);
+    const segs = ['work','personal','special'].filter(k => byTp[k])
+      .map(k => `<div title="${TYPE_LABELS_STAT[k]}: ${byTp[k]}" style="flex:${byTp[k]};background:${TYPE_COLORS_STAT[k]}"></div>`).join('');
+    return `<div class="bar-row">
+      <div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="bar-fill" data-width="${pct}" style="display:flex;overflow:hidden;width:0">${segs}</div></div>
+      <div class="bar-value">${total}${suffix}</div>
     </div>`;
   }
 
@@ -10065,7 +10079,8 @@ function buildStatsHTML() {
   <div class="stat-two-col">
     <div class="stat-card">
       <div class="stat-card-title">Top Routes</div>
-      ${routesSorted.map(r => barRow(r.disp, r.count, maxRoute, '#3b82f6', r.count===1?' flight':' flights')).join('')}
+      ${routesSorted.map(r => typeStackedRow(r.disp, r.byType, r.count, maxRoute, r.count===1?' flight':' flights')).join('')}
+      <div class="stat-sub">${['work','personal','special'].filter(k => routesSorted.some(r => r.byType[k])).map(k => `<span style="color:${TYPE_COLORS_STAT[k]}">■ ${TYPE_LABELS_STAT[k]}</span>`).join(' &nbsp; ')}</div>
     </div>
     <div class="stat-card">
       <div class="stat-card-title">Airlines</div>
