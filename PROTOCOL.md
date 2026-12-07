@@ -1,4 +1,4 @@
-# Itinerary Protocol
+# Trip Tamer (Itinerary) Protocol
 
 Working guide for Claude when updating `trvanlin.github.io/itinerary`.
 
